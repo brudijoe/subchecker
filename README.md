@@ -115,3 +115,70 @@ The app will be available at `http://<raspberry-pi-address>:5173` (or the
 configured `subchecker_host_port`). The Ansible role updates the checkout,
 rebuilds the images, waits for PostgreSQL, applies the Drizzle schema, and
 recreates the containers.
+
+## Local PostgreSQL backups
+
+The local backup scripts create a PostgreSQL custom-format dump on the Pi,
+transfer it over SSH, and store it in a Restic repository under the local
+backup root configured in `.env` (in its `restic` subdirectory). Temporary
+dumps are removed after a successful backup. Failed dumps are kept in the
+`staging` subdirectory for investigation. The dedicated SSH key is restricted
+on the Pi to run only the database dump command.
+
+The job keeps 7 daily, 4 weekly, and 12 monthly snapshots. It runs daily at
+03:00 local time and at Windows logon, so a run missed while the PC is off is
+retried when you next sign in. It runs at most once per calendar day. The Pi
+must be reachable for the dump to succeed.
+
+On Windows, install Restic and initialize the local repository from the
+repository root in PowerShell 7.4 or later. PowerShell 7.4+ is required to
+preserve the binary PostgreSQL dump when redirecting SSH output:
+
+```powershell
+Copy-Item .\.env.example .\.env
+notepad .\.env
+winget install --id restic.restic --exact
+pwsh -File .\scripts\backup\register-subchecker-backup-key.ps1
+pwsh -File .\scripts\backup\initialize-subchecker-backup.ps1
+pwsh -File .\scripts\backup\backup-subchecker.ps1
+pwsh -File .\scripts\backup\test-subchecker-restore.ps1
+pwsh -File .\scripts\backup\register-subchecker-backup-task.ps1
+```
+
+Set `SUBCHECKER_SSH_TARGET`, `SUBCHECKER_SSH_KEY_PATH`, and
+`SUBCHECKER_BACKUP_ROOT` in `.env` to your Pi's SSH target, dedicated private
+key path, and the local directory where the Restic repository should live. The
+example key path expands `%USERPROFILE%` to the current Windows profile.
+The `.env` file is ignored by Git; commit `.env.example` only, and replace its
+example values in your local copy. Initialization copies these settings into
+the local configuration under `%LOCALAPPDATA%\SubcheckerBackup` for scheduled
+runs. The setup scripts load `scripts\backup\Read-SubcheckerBackupEnv.ps1`
+automatically; do not run the helper directly. To change the backup root after
+initialization, migrate the existing Restic repository first.
+
+The SSH-key registration prompts once for the Pi password, replaces the
+backup-key entry with a command-restricted key, and verifies that the Pi can
+produce a PostgreSQL dump. The key cannot open a shell or use SSH forwarding.
+
+Initialization prompts for a Restic password and stores a DPAPI-protected
+copy under `%LOCALAPPDATA%\SubcheckerBackup`. DPAPI ties that copy to the
+current Windows account; save the password separately in a password manager
+so the repository can be recovered on another machine. The setup generates a
+dedicated ntfy topic in the local configuration file; subscribe to that topic
+in the ntfy app to receive backup results.
+
+The first backup command creates the initial snapshot. Run a real restore test
+after it succeeds and periodically afterward:
+
+```powershell
+pwsh -File .\scripts\backup\test-subchecker-restore.ps1
+```
+
+The scheduled task runs at most once per calendar day. To request an additional
+manual snapshot on a day with an earlier successful run, use
+`pwsh -File .\scripts\backup\backup-subchecker.ps1 -Force`.
+
+The test extracts the latest dump, loads it into an isolated PostgreSQL 16
+Docker container without publishing a network port, and verifies the restored
+`links` table. Run it periodically as well. Google Drive is not configured in
+this local-only phase.
