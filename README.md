@@ -61,6 +61,11 @@ npm run dev
 
 The Vite development server proxies `/links` and `/health` to the local backend.
 
+## Commit messages
+
+Follow the [commit message convention](./COMMIT_CONVENTION.md). VS Code
+applies it to Copilot-generated commit messages as well.
+
 ## Dependency updates
 
 GitHub Dependabot checks the root tooling, backend, and frontend npm dependencies
