@@ -78,6 +78,51 @@ describe('YouTube video metadata', () => {
 });
 
 describe('backend routes', () => {
+    it('looks up video metadata without saving a link', async (t) => {
+        const player = {
+            videoDetails: { title: 'Video title', author: 'Example Channel' },
+            captions: {
+                playerCaptionsTracklistRenderer: {
+                    captionTracks: [{ languageCode: 'en', vssId: '.en' }],
+                },
+            },
+        };
+        t.mock.method(globalThis, 'fetch', async () => new Response(
+            `ytInitialPlayerResponse = ${JSON.stringify(player)};`,
+            { status: 200 },
+        ));
+        t.mock.method(db, 'insert', () => {
+            throw new Error('Lookup must not save a link');
+        });
+
+        const response = await app.request('/links/lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: 'https://youtu.be/wfaL-baiNUo' }),
+        });
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), {
+            title: 'Video title',
+            channelName: 'Example Channel',
+            englishSubtitles: true,
+        });
+    });
+
+    it('rejects invalid URLs for metadata lookups', async (t) => {
+        t.mock.method(globalThis, 'fetch', async () => {
+            throw new Error('Invalid URLs must not reach YouTube');
+        });
+
+        const response = await app.request('/links/lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: 'https://example.com/video' }),
+        });
+
+        assert.equal(response.status, 400);
+    });
+
     it('returns operational status when the database responds', async (t) => {
         t.mock.method(db, 'execute', async () => undefined);
 

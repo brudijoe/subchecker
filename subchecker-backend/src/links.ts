@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, lte, or } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { linksTable } from './db/schema.js';
 import { checkLink } from './lib/subtitleChecker.js';
+import { fetchSubtitleInfo } from './lib/fetchSubtitleInfo.js';
 import { getYouTubeThumbnailUrl, getYouTubeVideoId } from './lib/youtube.js';
 
 const app = new Hono();
@@ -31,6 +32,37 @@ app.get('/', async (context) => {
         .limit(100);
 
     return context.json({ links: links.map(addLinkResponseFields) });
+});
+
+// Look up video metadata without adding the video to Subchecker.
+app.post('/lookup', async (context) => {
+    let body: unknown;
+    try {
+        body = await context.req.json();
+    } catch {
+        return context.json({ error: 'Please provide a valid YouTube video URL.' }, 400);
+    }
+
+    if (!body || typeof body !== 'object' || !('url' in body) || typeof body.url !== 'string') {
+        return context.json({ error: 'Please provide a valid YouTube video URL.' }, 400);
+    }
+
+    const url = body.url.trim();
+    if (!getYouTubeVideoId(url)) {
+        return context.json({ error: 'Please provide a valid YouTube video URL.' }, 400);
+    }
+
+    try {
+        const info = await fetchSubtitleInfo(url);
+        return context.json({
+            title: info.title || null,
+            channelName: info.channelName,
+            englishSubtitles: info.hasEnglishSubtitles,
+        });
+    } catch (error) {
+        console.error('Could not look up video through Subchecker:', error);
+        return context.json({ error: 'Subchecker could not check this video right now.' }, 502);
+    }
 });
 
 // Add links to PostgreSQL.

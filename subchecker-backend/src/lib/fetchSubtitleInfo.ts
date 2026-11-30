@@ -10,7 +10,9 @@ export async function fetchSubtitleInfo(link: string): Promise<SubtitleInfo> {
     const videoId = getYouTubeVideoId(link);
     if (!videoId) throw new Error('Missing YouTube video ID');
 
-    const response = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`);
+    const response = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, {
+        signal: AbortSignal.timeout(10_000),
+    });
 
     if (!response.ok) throw new Error('Could not load the YouTube video');
 
