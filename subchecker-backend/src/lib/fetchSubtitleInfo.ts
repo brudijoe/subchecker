@@ -1,5 +1,7 @@
 import { getYouTubeVideoId } from './youtube.js';
 
+const YOUTUBE_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 type SubtitleInfo = {
     title: string;
     channelName: string | null;
@@ -11,6 +13,7 @@ export async function fetchSubtitleInfo(link: string): Promise<SubtitleInfo> {
     if (!videoId) throw new Error('Missing YouTube video ID');
 
     const response = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, {
+        headers: { 'User-Agent': YOUTUBE_USER_AGENT },
         signal: AbortSignal.timeout(10_000),
     });
 

@@ -61,10 +61,14 @@ describe('YouTube video metadata', () => {
             videoDetails: { title: 'Video title', author: 'Example Channel' },
             captions: { playerCaptionsTracklistRenderer: { captionTracks: [] } },
         };
-        t.mock.method(globalThis, 'fetch', async () => new Response(
-            `ytInitialPlayerResponse = ${JSON.stringify(player)};`,
-            { status: 200 },
-        ));
+        let request: RequestInit | undefined;
+        t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+            request = init;
+            return new Response(
+                `ytInitialPlayerResponse = ${JSON.stringify(player)};`,
+                { status: 200 },
+            );
+        });
 
         assert.deepEqual(
             await fetchSubtitleInfo('https://youtube.com/watch?v=wfaL-baiNUo'),
@@ -74,6 +78,7 @@ describe('YouTube video metadata', () => {
                 hasEnglishSubtitles: false,
             },
         );
+        assert.match(new Headers(request?.headers).get('user-agent') ?? '', /^Mozilla\/5\.0/);
     });
 });
 
