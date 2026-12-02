@@ -66,24 +66,6 @@ The Vite development server proxies `/links` and `/health` to the local backend.
 Follow the [commit message convention](./COMMIT_CONVENTION.md). VS Code
 applies it to Copilot-generated commit messages as well.
 
-## Dependency updates
-
-GitHub Dependabot checks the root tooling, backend, and frontend npm dependencies
-weekly. It groups minor and patch updates into pull requests per project; major
-updates are proposed separately so they can be reviewed and tested individually.
-Where available, Dependabot pull requests include links to release notes and
-changelogs.
-
-Peer requirements on packages declared directly in the root, backend, and
-frontend manifests are listed in
-[PEER_DEPENDENCIES.md](./PEER_DEPENDENCIES.md), grouped by the direct dependency
-tree that introduces them. The report includes paths for transitive requirements.
-Regenerate it from the repository root after changing dependencies or lockfiles:
-
-```powershell
-npm run deps:peers
-```
-
 ## OpenAPI types
 
 The backend API contract is defined in `subchecker-backend/openapi.yaml`.
